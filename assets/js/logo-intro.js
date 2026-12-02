@@ -266,51 +266,48 @@
     var SKIP_EVENTS = ["wheel", "touchmove", "keydown"];
     SKIP_EVENTS.forEach(function (ev) { window.addEventListener(ev, onSkipEvent, { passive: true }); });
 
-    /* voice-over: muted by default; "Sound on" unlocks Web Audio inside the tap
-       (required by iOS) and schedules the line to start at VOICE_AT */
-    var AC = window.AudioContext || window.webkitAudioContext;
-    var actx = null, gain = null, src = null, voiceBuf = null;
-    var voiceData = AC && window.fetch ? fetch(VOICE_SRC).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(function () { return null; }) : Promise.resolve(null);
+    /* voice-over: muted by default. Uses a regular <audio> element so it plays
+       like video (Web Audio is silenced by the iPhone ring/silent switch).
+       The tap on "Sound on" unlocks the element; the line then starts at VOICE_AT. */
+    var voice = new Audio();
+    voice.preload = "auto";
+    voice.setAttribute("playsinline", "");
+    voice.src = VOICE_SRC;
+    var voiceTimer = 0, fadeTimer = 0;
+    function nowT() { return performance.now() - t0 + skipTo; }
     function stopVoice(fade) {
-      if (!actx || !gain) return;
-      var now = actx.currentTime;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(gain.gain.value, now);
-      gain.gain.linearRampToValueAtTime(0, now + (fade || .2));
-      if (src) { try { src.stop(now + (fade || .2) + .05); } catch (e) {} src = null; }
+      clearTimeout(voiceTimer); clearInterval(fadeTimer);
+      if (voice.paused) return;
+      var steps = Math.max(1, Math.round((fade || .2) * 20)), k = 0, v0 = voice.volume;
+      fadeTimer = setInterval(function () {
+        k++;
+        try { voice.volume = Math.max(0, v0 * (1 - k / steps)); } catch (e) {}
+        if (k >= steps) { clearInterval(fadeTimer); voice.pause(); try { voice.volume = 1; } catch (e) {} }
+      }, 50);
     }
     function startVoice() {
-      if (!actx || !voiceBuf || skipped) return;
-      var t = performance.now() - t0 + skipTo;
-      var offset = Math.max(0, (t - VOICE_AT) / 1000);
-      if (offset > voiceBuf.duration - .3) return;
-      var delay = Math.max(0, (VOICE_AT - t) / 1000);
-      src = actx.createBufferSource();
-      src.buffer = voiceBuf;
-      src.connect(gain);
-      gain.gain.cancelScheduledValues(actx.currentTime);
-      gain.gain.setValueAtTime(1, actx.currentTime);
-      src.start(actx.currentTime + delay, offset);
+      clearTimeout(voiceTimer);
+      if (skipped || sound.getAttribute("aria-pressed") !== "true") return;
+      var offset = (nowT() - VOICE_AT) / 1000;
+      if (offset > 7.2) return;
+      if (offset < 0) { voiceTimer = setTimeout(startVoice, -offset * 1000); return; }
+      voice.muted = false;
+      try { voice.volume = 1; voice.currentTime = offset; } catch (e) {}
+      var pr = voice.play();
+      if (pr && pr.catch) pr.catch(function () {});
     }
     sound.addEventListener("click", function () {
       var on = sound.getAttribute("aria-pressed") !== "true";
       sound.setAttribute("aria-pressed", String(on));
       sound.querySelector("span").textContent = on ? "Sound off" : "Sound on";
       if (!on) { stopVoice(.25); return; }
-      if (!AC) return;
-      if (!actx) { actx = new AC(); gain = actx.createGain(); gain.connect(actx.destination); }
-      if (actx.resume) actx.resume();
-      /* a silent blip inside the tap fully unlocks audio on older iOS */
-      var blip = actx.createBufferSource(); blip.buffer = actx.createBuffer(1, 1, 22050); blip.connect(actx.destination); blip.start(0);
-      if (voiceBuf) { startVoice(); return; }
-      voiceData.then(function (ab) {
-        if (!ab || !actx) return;
-        return new Promise(function (res, rej) { actx.decodeAudioData(ab.slice(0), res, rej); });
-      }).then(function (buf) {
-        if (!buf) return;
-        voiceBuf = buf;
-        if (sound.getAttribute("aria-pressed") === "true") startVoice();
-      }).catch(function () {});
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+      if (nowT() >= VOICE_AT) { startVoice(); return; }
+      /* before the line: play muted inside this tap to unlock, then rewind and wait */
+      voice.muted = true;
+      var pr = voice.play();
+      var rewind = function () { voice.pause(); try { voice.currentTime = 0; } catch (e) {} voice.muted = false; startVoice(); };
+      if (pr && pr.then) pr.then(rewind, function () { voice.muted = false; startVoice(); }); else rewind();
     });
 
     var landed = false, revealed = false;
@@ -372,7 +369,7 @@
       window.removeEventListener("resize", size);
       SKIP_EVENTS.forEach(function (ev) { window.removeEventListener(ev, onSkipEvent); });
       overlay.remove();
-      if (actx) { var c = actx; setTimeout(function () { try { c.close(); } catch (e) {} }, 1500); }
+      clearTimeout(voiceTimer);
       renderer.dispose(); pm.dispose(); env.dispose();
       finish();
     }
