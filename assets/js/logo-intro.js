@@ -3,7 +3,8 @@
  * Gold particles drift into a loose swirl, fall to the ground and stack up
  * into the NB mark, which traces its edges, materializes
  * behind a scan line, turns to the viewer, then glides into the header and
- * becomes the real logo. Plays once per visit. Skipped entirely for visitors
+ * becomes the real logo, with an optional voice-over (muted until "Sound on"
+ * is tapped) and on-screen captions. Plays once per visit. Skipped entirely for visitors
  * who prefer reduced motion, when WebGL or three.js is unavailable, or on any
  * tap, scroll or key press (which jumps to the landing).
  *
@@ -16,6 +17,14 @@
   var GOLD_D = "M20.25 252.00C16.95 251.95 14.12 251.85 13.96 251.77C13.64 251.62 13.58 251.08 13.82 250.45C14.03 249.90 15.05 249.55 16.80 249.42C17.72 249.36 18.48 249.19 19.09 248.92C19.59 248.70 20.00 248.55 20.00 248.59C20.00 248.63 20.51 248.47 21.12 248.24C21.74 248.01 23.60 247.55 25.25 247.24C26.90 246.92 28.78 246.54 29.42 246.40C33.81 245.44 41.55 245.26 74.59 245.39C101.71 245.49 99.74 245.41 101.05 246.44C101.89 247.11 102.06 249.95 101.30 250.72C100.70 251.33 99.97 251.78 99.33 251.92C98.69 252.06 29.74 252.13 20.25 252.00ZM144.63 252.00C141.74 251.87 142.09 255.27 142.03 226.70C142.00 209.90 142.04 201.69 142.16 200.45C142.37 198.37 142.99 196.23 143.59 195.52C143.82 195.25 144.16 194.66 144.36 194.22C144.76 193.29 145.46 192.38 146.99 190.78C149.29 188.38 151.91 186.90 155.48 186.01C159.82 184.93 164.91 185.46 168.75 187.38C172.05 189.04 172.95 189.85 175.72 193.65C177.92 196.65 178.38 199.03 178.33 207.08C178.31 209.38 178.31 218.54 178.32 227.44C178.34 239.46 178.30 243.83 178.15 244.42C177.99 245.03 178.00 245.56 178.17 246.82C178.50 249.39 178.11 250.64 176.64 251.69C176.08 252.08 176.08 252.08 161.25 252.08C153.09 252.08 145.61 252.05 144.63 252.00ZM219.42 251.99C217.06 251.91 216.66 251.86 216.00 251.51C214.67 250.83 214.67 250.83 214.67 248.82C214.67 246.74 214.85 246.40 216.19 245.89C217.26 245.49 218.87 245.47 253.58 245.47L284.75 245.47L288.58 246.26C290.69 246.69 292.72 247.10 293.08 247.16C293.45 247.23 294.28 247.45 294.92 247.65C297.35 248.42 297.67 248.50 298.40 248.50C298.82 248.50 299.48 248.57 299.87 248.66C300.87 248.88 304.46 249.51 305.17 249.58C306.85 249.76 307.50 250.04 307.50 250.58C307.49 251.14 307.27 251.32 306.35 251.50C305.87 251.59 305.42 251.70 305.36 251.74C305.29 251.78 304.45 251.85 303.49 251.91C301.25 252.03 222.95 252.11 219.42 251.99ZM166.08 176.52C165.01 176.10 159.77 175.96 155.79 176.24C154.81 176.32 154.33 175.98 153.73 174.79C153.30 173.94 153.30 173.94 153.31 91.72C153.33 9.51 153.33 9.51 153.73 8.80C154.13 8.06 154.73 7.60 156.85 6.38C157.53 5.99 158.52 5.40 159.05 5.06C160.00 4.45 160.04 4.44 160.80 4.64C161.23 4.75 161.88 5.07 162.25 5.34C162.62 5.61 163.18 5.95 163.50 6.11C167.24 7.90 168.28 8.55 168.60 9.31C168.83 9.85 168.85 18.60 168.87 91.75C168.88 136.76 168.82 173.77 168.75 174.00C168.15 175.98 167.14 176.93 166.08 176.52Z";
 
   var root = document.documentElement;
+  var SCRIPT_SRC = (document.currentScript && document.currentScript.src) || location.href;
+  var VOICE_SRC = new URL("../audio/nb-intro-voice.mp3", SCRIPT_SRC).href;
+  var VOICE_AT = 4700; /* ms into the intro: as the points stack up into the mark */
+  var CAPTIONS = [
+    [0, 1.85, "NB Holdings Partnership,"],
+    [2.1, 5.3, "your trusted partner while investing into your future"],
+    [5.45, 7.35, "through alternative investments."]
+  ];
   var running = false;
 
   function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
@@ -48,6 +57,15 @@
     skip.textContent = "Skip intro";
     overlay.appendChild(canvas);
     overlay.appendChild(skip);
+    var sound = document.createElement("button");
+    sound.type = "button";
+    sound.className = "intro-sound";
+    sound.setAttribute("aria-pressed", "false");
+    sound.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w1" d="M16.5 9.5a3.5 3.5 0 0 1 0 5"/><path class="w2" d="M19 7a7 7 0 0 1 0 10"/><path class="x" d="M17 10l4 4m0-4l-4 4"/></svg><span>Sound on</span>';
+    overlay.appendChild(sound);
+    var caption = document.createElement("p");
+    caption.className = "intro-caption";
+    overlay.appendChild(caption);
     document.body.appendChild(overlay);
 
     var renderer;
@@ -234,13 +252,73 @@
 
     var YMIN = -2.25, YMAX = 2.25;
     var t0 = performance.now(), skipTo = 0, raf = 0;
-    function doSkip() { var t = performance.now() - t0 + skipTo; if (t < 11100) skipTo += 11100 - t; }
+    var skipped = false;
+    function doSkip() {
+      var t = performance.now() - t0 + skipTo;
+      if (t < 11100) skipTo += 11100 - t;
+      skipped = true; caption.classList.remove("on"); stopVoice(.35);
+    }
+    function onSkipEvent(e) {
+      if (e && e.target && e.target.closest && e.target.closest(".intro-sound")) return;
+      doSkip();
+    }
     skip.addEventListener("click", doSkip);
-    ["wheel", "touchmove", "keydown"].forEach(function (ev) { window.addEventListener(ev, doSkip, { passive: true, once: true }); });
+    var SKIP_EVENTS = ["wheel", "touchmove", "keydown"];
+    SKIP_EVENTS.forEach(function (ev) { window.addEventListener(ev, onSkipEvent, { passive: true }); });
+
+    /* voice-over: muted by default. Uses a regular <audio> element so it plays
+       like video (Web Audio is silenced by the iPhone ring/silent switch).
+       The tap on "Sound on" unlocks the element; the line then starts at VOICE_AT. */
+    var voice = new Audio();
+    voice.preload = "auto";
+    voice.setAttribute("playsinline", "");
+    voice.src = VOICE_SRC;
+    var voiceTimer = 0, fadeTimer = 0;
+    function nowT() { return performance.now() - t0 + skipTo; }
+    function stopVoice(fade) {
+      clearTimeout(voiceTimer); clearInterval(fadeTimer);
+      if (voice.paused) return;
+      var steps = Math.max(1, Math.round((fade || .2) * 20)), k = 0, v0 = voice.volume;
+      fadeTimer = setInterval(function () {
+        k++;
+        try { voice.volume = Math.max(0, v0 * (1 - k / steps)); } catch (e) {}
+        if (k >= steps) { clearInterval(fadeTimer); voice.pause(); try { voice.volume = 1; } catch (e) {} }
+      }, 50);
+    }
+    function startVoice() {
+      clearTimeout(voiceTimer);
+      if (skipped || sound.getAttribute("aria-pressed") !== "true") return;
+      var offset = (nowT() - VOICE_AT) / 1000;
+      if (offset > 7.2) return;
+      if (offset < 0) { voiceTimer = setTimeout(startVoice, -offset * 1000); return; }
+      voice.muted = false;
+      try { voice.volume = 1; voice.currentTime = offset; } catch (e) {}
+      var pr = voice.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    }
+    sound.addEventListener("click", function () {
+      var on = sound.getAttribute("aria-pressed") !== "true";
+      sound.setAttribute("aria-pressed", String(on));
+      sound.querySelector("span").textContent = on ? "Sound off" : "Sound on";
+      if (!on) { stopVoice(.25); return; }
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+      if (nowT() >= VOICE_AT) { startVoice(); return; }
+      /* before the line: play muted inside this tap to unlock, then rewind and wait */
+      voice.muted = true;
+      var pr = voice.play();
+      var rewind = function () { voice.pause(); try { voice.currentTime = 0; } catch (e) {} voice.muted = false; startVoice(); };
+      if (pr && pr.then) pr.then(rewind, function () { voice.muted = false; startVoice(); }); else rewind();
+    });
 
     var landed = false, revealed = false;
     function frame(now) {
       var t = now - t0 + skipTo;
+      if (!skipped) {
+        var vt = (t - VOICE_AT) / 1000, line = "";
+        for (var ci = 0; ci < CAPTIONS.length; ci++) if (vt >= CAPTIONS[ci][0] && vt < CAPTIONS[ci][1]) line = CAPTIONS[ci][2];
+        if (line && caption.textContent !== line) caption.textContent = line;
+        caption.classList.toggle("on", !!line);
+      }
 
       /* 1 assemble */
       pU.uT.value = t;
@@ -279,7 +357,7 @@
       overlay.style.setProperty("--bg-a", (1 - seg(t, 11100, 12200)).toFixed(3));
 
       if (!revealed && t > 12150) { revealed = true; root.classList.add("intro-reveal"); }
-      if (!landed && t > 12350) { landed = true; root.classList.add("intro-landed"); skip.hidden = true; }
+      if (!landed && t > 12350) { landed = true; root.classList.add("intro-landed"); skip.hidden = true; sound.hidden = true; }
       canvas.style.opacity = (1 - seg(t, 12350, 12650)).toFixed(3);
 
       renderer.render(scene, cam);
@@ -289,7 +367,9 @@
     function end() {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", size);
+      SKIP_EVENTS.forEach(function (ev) { window.removeEventListener(ev, onSkipEvent); });
       overlay.remove();
+      clearTimeout(voiceTimer);
       renderer.dispose(); pm.dispose(); env.dispose();
       finish();
     }
