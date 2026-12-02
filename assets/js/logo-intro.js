@@ -1,6 +1,7 @@
 /* NB Holdings Partnership: 3D logo intro
  *
- * The NB mark assembles from gold particles, traces its edges, materializes
+ * Gold particles gather into a swirling vortex, spiral down into the NB mark,
+ * which traces its edges, materializes
  * behind a scan line, turns to the viewer, then glides into the header and
  * becomes the real logo. Plays once per visit. Skipped entirely for visitors
  * who prefer reduced motion, when WebGL or three.js is unavailable, or on any
@@ -22,7 +23,7 @@
   function seg(t, a, b) { return ease(clamp((t - a) / (b - a), 0, 1)); }
 
   function finish() {
-    root.classList.remove("intro", "intro-reveal", "intro-landed");
+    root.classList.remove("intro", "intro-running", "intro-reveal", "intro-landed");
     try { sessionStorage.setItem("nbIntro", "1"); } catch (e) {}
     running = false;
   }
@@ -33,7 +34,7 @@
     var mark = document.querySelector(".site-header .brand-mark");
     if (!T || !mark) { finish(); return; }
     running = true;
-    root.classList.add("intro");
+    root.classList.add("intro", "intro-running");
     root.classList.remove("intro-reveal", "intro-landed");
 
     /* overlay */
@@ -135,6 +136,7 @@
     var fI = frontTris(gIvory), fG = frontTris(gGold);
     var nG = Math.round(COUNT * fG.total / (fI.total + fG.total)), nI = COUNT - nG;
     var aEnd = new Float32Array(COUNT * 3), aStart = new Float32Array(COUNT * 3), aCol = new Float32Array(COUNT * 3), aDelay = new Float32Array(COUNT);
+    var aTheta = new Float32Array(COUNT), aR = new Float32Array(COUNT), aSpd = new Float32Array(COUNT), aSettle = new Float32Array(COUNT);
     var seed = 11;
     function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
     function fill(f, n, off, col) {
@@ -148,7 +150,11 @@
         var th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), R = 7 + rnd() * 9;
         aStart[j] = R * Math.sin(ph) * Math.cos(th); aStart[j + 1] = R * Math.cos(ph) * .7; aStart[j + 2] = R * Math.sin(ph) * Math.sin(th) - 4;
         aCol[j] = col.r; aCol[j + 1] = col.g; aCol[j + 2] = col.b;
-        aDelay[off + k] = rnd() * 650 + (aEnd[j + 1] + 2.2) * 60;
+        aDelay[off + k] = rnd() * 800;
+        aTheta[off + k] = (rnd() < .5 ? 0 : Math.PI) + (rnd() - .5) * .9;
+        aR[off + k] = 1.5 + Math.pow(rnd(), .7) * 2.3;
+        aSpd[off + k] = .0055 + rnd() * .0004;
+        aSettle[off + k] = 3700 + (aEnd[j + 1] + 2.2) * 140 + rnd() * 350;
       }
     }
     fill(fI, nI, 0, C("#f3e6cc"));
@@ -158,15 +164,26 @@
     pg.setAttribute("aStart", new T.BufferAttribute(aStart, 3));
     pg.setAttribute("aCol", new T.BufferAttribute(aCol, 3));
     pg.setAttribute("aDelay", new T.BufferAttribute(aDelay, 1));
+    pg.setAttribute("aTheta", new T.BufferAttribute(aTheta, 1));
+    pg.setAttribute("aR", new T.BufferAttribute(aR, 1));
+    pg.setAttribute("aSpd", new T.BufferAttribute(aSpd, 1));
+    pg.setAttribute("aSettle", new T.BufferAttribute(aSettle, 1));
     var pU = { uT: { value: 0 }, uFade: { value: 1 }, uPR: { value: renderer.getPixelRatio() }, uScale: { value: 1 } };
     var points = new T.Points(pg, new T.ShaderMaterial({
       uniforms: pU, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader:
-        "uniform float uT,uPR,uScale; attribute vec3 aStart,aCol; attribute float aDelay; varying vec3 vC; varying float vA;" +
-        "void main(){ float t=clamp((uT-aDelay)/1300.,0.,1.); float e=1.-pow(1.-t,3.);" +
-        " float ang=(1.-e)*2.4; vec3 s=vec3(aStart.x*cos(ang)-aStart.z*sin(ang),aStart.y,aStart.x*sin(ang)+aStart.z*cos(ang));" +
-        " vec3 p=mix(s,position,e); vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;" +
-        " gl_PointSize=uPR*uScale*(2.2+(1.-e)*3.)*(14./-mv.z); vC=aCol; vA=.25+.75*t; }",
+        "uniform float uT,uPR,uScale; attribute vec3 aStart,aCol; attribute float aDelay,aTheta,aR,aSpd,aSettle; varying vec3 vC; varying float vA;" +
+        "void main(){" +
+        " float g=clamp((uT-aDelay)/1400.,0.,1.); float ge=1.-pow(1.-g,3.);" +
+        " float sw=clamp((uT-1000.)/3600.,0.,1.);" +
+        " float r=aR*mix(1.,.55,sw*sw); float th=aTheta+r*1.35+uT*aSpd;" +
+        " vec3 orb=vec3(r*cos(th), r*sin(th)*.62+.15, r*sin(th)*.35-.4);" +
+        " vec3 p=mix(aStart,orb,ge);" +
+        " float st=clamp((uT-aSettle)/1300.,0.,1.); float se=st*st*(3.-2.*st);" +
+        " float th2=th+(1.-se)*1.6; vec3 inward=mix(vec3(r*cos(th2),r*sin(th2)*.62+.15,r*sin(th2)*.35-.4),position,se);" +
+        " p=mix(p,inward,step(.0001,st));" +
+        " vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;" +
+        " gl_PointSize=uPR*uScale*(2.2+(1.-se)*1.4+(1.-ge)*2.)*(14./-mv.z); vC=aCol; vA=.25+.75*ge; }",
       fragmentShader:
         "uniform float uFade; varying vec3 vC; varying float vA;" +
         "void main(){ vec2 d=gl_PointCoord-.5; float a=smoothstep(.5,0.,length(d)); gl_FragColor=vec4(vC*1.6,a*vA*uFade); }"
@@ -201,7 +218,7 @@
 
     var YMIN = -2.25, YMAX = 2.25;
     var t0 = performance.now(), skipTo = 0, raf = 0;
-    function doSkip() { var t = performance.now() - t0; if (t < 4300) skipTo = 4300 - t; }
+    function doSkip() { var t = performance.now() - t0 + skipTo; if (t < 8400) skipTo += 8400 - t; }
     skip.addEventListener("click", doSkip);
     ["wheel", "touchmove", "keydown"].forEach(function (ev) { window.addEventListener(ev, doSkip, { passive: true, once: true }); });
 
@@ -211,46 +228,46 @@
 
       /* 1 assemble */
       pU.uT.value = t;
-      pU.uFade.value = 1 - seg(t, 2500, 3400);
+      pU.uFade.value = 1 - seg(t, 6300, 7300);
       points.visible = pU.uFade.value > .002;
 
       /* 2 trace */
-      var tr = seg(t, 850, 2100);
+      var tr = seg(t, 4300, 5800);
       edges.forEach(function (l) { l.geometry.setDrawRange(0, Math.floor(l.userData.n * tr / 2) * 2); });
-      lineM.opacity = .95 * seg(t, 850, 1100) * (1 - seg(t, 3000, 3800));
+      lineM.opacity = .95 * seg(t, 4300, 4600) * (1 - seg(t, 6900, 7700));
 
       /* 3 materialize */
-      var sc3 = seg(t, 1900, 3300);
+      var sc3 = seg(t, 5500, 7100);
       var h = YMIN - .2 + (YMAX - YMIN + .4) * sc3;
       clip.constant = h * emblem.scale.y + emblem.position.y;
       scan.position.set(emblem.position.x, clip.constant, .35);
       scan.scale.set(emblem.scale.x, 1, 1);
-      scan.material.opacity = Math.sin(Math.PI * clamp((t - 1900) / 1400, 0, 1)) * .95;
+      scan.material.opacity = Math.sin(Math.PI * clamp((t - 5500) / 1600, 0, 1)) * .95;
 
       /* 4 polish */
-      var turn = seg(t, 2400, 4200);
+      var turn = seg(t, 6000, 8100);
       emblem.rotation.y = -.6 * (1 - turn) + Math.sin(t * .0016) * .04 * (1 - turn);
       emblem.rotation.x = .14 * (1 - turn);
-      var gl = clamp((t - 3300) / 1000, 0, 1);
+      var gl = clamp((t - 7200) / 1100, 0, 1);
       glint.position.set(-7 + 14 * gl, 2.5, 4);
       glint.intensity = Math.sin(Math.PI * gl) * 6;
 
       /* 5 settle into the header logo */
-      var st = seg(t, 4400, 5400);
+      var st = seg(t, 8500, 9700);
       var r = mark.getBoundingClientRect();
       var tx = (r.left + r.width / 2 - W / 2) * perPx, ty = -(r.top + r.height / 2 - H / 2) * perPx;
       var ts = r.width * perPx / (316 / 60);
       var s = base + (ts - base) * st;
       emblem.scale.setScalar(s);
       emblem.position.set(tx * st, ty * st, 0);
-      overlay.style.setProperty("--bg-a", (1 - seg(t, 4300, 5300)).toFixed(3));
+      overlay.style.setProperty("--bg-a", (1 - seg(t, 8400, 9500)).toFixed(3));
 
-      if (!revealed && t > 5200) { revealed = true; root.classList.add("intro-reveal"); }
-      if (!landed && t > 5350) { landed = true; root.classList.add("intro-landed"); skip.hidden = true; }
-      canvas.style.opacity = (1 - seg(t, 5350, 5650)).toFixed(3);
+      if (!revealed && t > 9450) { revealed = true; root.classList.add("intro-reveal"); }
+      if (!landed && t > 9650) { landed = true; root.classList.add("intro-landed"); skip.hidden = true; }
+      canvas.style.opacity = (1 - seg(t, 9650, 9950)).toFixed(3);
 
       renderer.render(scene, cam);
-      if (t < 5750) raf = requestAnimationFrame(frame);
+      if (t < 10050) raf = requestAnimationFrame(frame);
       else end();
     }
     function end() {

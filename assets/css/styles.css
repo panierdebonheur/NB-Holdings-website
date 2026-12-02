@@ -620,7 +620,7 @@ p { margin: 0 0 1.1em; }
 }
 
 /* ---------- 3D logo intro (assets/js/logo-intro.js) ---------- */
-.intro { overflow: hidden; }
+.intro.intro-running { overflow: hidden; }
 .intro-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(7, 19, 31, var(--bg-a, 1)); }
 .intro-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .intro-skip {
@@ -630,9 +630,11 @@ p { margin: 0 0 1.1em; }
 }
 .intro-skip:hover { color: var(--ivory); border-color: var(--gold-light); }
 .intro .site-header .brand-mark { opacity: 0; }
-.intro .site-header .brand-text, .intro .primary-nav, .intro .hero-inner, .intro .hero-foot, .intro .hero-art {
-  opacity: 0; animation: nb-intro-failsafe .6s 9s forwards;
-}
+.intro .site-header .brand-text, .intro .primary-nav, .intro .hero-inner, .intro .hero-foot, .intro .hero-art { opacity: 0; }
+/* safety net: if the intro script never starts, show the page after a few seconds */
+.intro:not(.intro-running) .site-header .brand-mark, .intro:not(.intro-running) .site-header .brand-text,
+.intro:not(.intro-running) .primary-nav, .intro:not(.intro-running) .hero-inner,
+.intro:not(.intro-running) .hero-foot, .intro:not(.intro-running) .hero-art { animation: nb-intro-failsafe .6s 5s forwards; }
 .intro.intro-reveal .site-header .brand-text, .intro.intro-reveal .primary-nav, .intro.intro-reveal .hero-inner,
 .intro.intro-reveal .hero-foot, .intro.intro-reveal .hero-art { opacity: 1; transition: opacity 1s ease; }
 .intro.intro-reveal .hero-inner { transition-delay: .15s; }
