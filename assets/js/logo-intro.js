@@ -1,7 +1,7 @@
 /* NB Holdings Partnership: 3D logo intro
  *
- * Gold particles gather into a swirling vortex, spiral down into the NB mark,
- * which traces its edges, materializes
+ * Gold particles drift into a loose swirl, fall to the ground and stack up
+ * into the NB mark, which traces its edges, materializes
  * behind a scan line, turns to the viewer, then glides into the header and
  * becomes the real logo. Plays once per visit. Skipped entirely for visitors
  * who prefer reduced motion, when WebGL or three.js is unavailable, or on any
@@ -137,6 +137,7 @@
     var nG = Math.round(COUNT * fG.total / (fI.total + fG.total)), nI = COUNT - nG;
     var aEnd = new Float32Array(COUNT * 3), aStart = new Float32Array(COUNT * 3), aCol = new Float32Array(COUNT * 3), aDelay = new Float32Array(COUNT);
     var aTheta = new Float32Array(COUNT), aR = new Float32Array(COUNT), aSpd = new Float32Array(COUNT), aSettle = new Float32Array(COUNT);
+    var aYoff = new Float32Array(COUNT), aFall = new Float32Array(COUNT), aJit = new Float32Array(COUNT * 3), aGround = new Float32Array(COUNT * 3);
     var seed = 11;
     function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
     function fill(f, n, off, col) {
@@ -151,10 +152,17 @@
         aStart[j] = R * Math.sin(ph) * Math.cos(th); aStart[j + 1] = R * Math.cos(ph) * .7; aStart[j + 2] = R * Math.sin(ph) * Math.sin(th) - 4;
         aCol[j] = col.r; aCol[j + 1] = col.g; aCol[j + 2] = col.b;
         aDelay[off + k] = rnd() * 800;
-        aTheta[off + k] = (rnd() < .5 ? 0 : Math.PI) + (rnd() - .5) * .9;
-        aR[off + k] = 1.5 + Math.pow(rnd(), .7) * 2.3;
-        aSpd[off + k] = .0055 + rnd() * .0004;
-        aSettle[off + k] = 3700 + (aEnd[j + 1] + 2.2) * 140 + rnd() * 350;
+        aTheta[off + k] = rnd() * Math.PI * 2;
+        aR[off + k] = 1.3 + Math.pow(rnd(), .8) * 3.6;
+        aSpd[off + k] = .0036 + rnd() * .0022;
+        aYoff[off + k] = (rnd() - .5) * 2.2;
+        aJit[j] = rnd() - .5; aJit[j + 1] = rnd() - .5; aJit[j + 2] = rnd() - .5;
+        aFall[off + k] = 3800 + rnd() * 700;
+        aGround[j] = Math.max(-2.9, Math.min(2.9, aEnd[j] + (rnd() - .5) * 1.6));
+        aGround[j + 1] = -2.08 + rnd() * .06;
+        aGround[j + 2] = (rnd() - .5) * .9;
+        var hn = (aEnd[j + 1] + 2.1) / 4.2;
+        aSettle[off + k] = 5000 + hn * 1500 + rnd() * 250;
       }
     }
     fill(fI, nI, 0, C("#f3e6cc"));
@@ -168,22 +176,30 @@
     pg.setAttribute("aR", new T.BufferAttribute(aR, 1));
     pg.setAttribute("aSpd", new T.BufferAttribute(aSpd, 1));
     pg.setAttribute("aSettle", new T.BufferAttribute(aSettle, 1));
+    pg.setAttribute("aYoff", new T.BufferAttribute(aYoff, 1));
+    pg.setAttribute("aFall", new T.BufferAttribute(aFall, 1));
+    pg.setAttribute("aJit", new T.BufferAttribute(aJit, 3));
+    pg.setAttribute("aGround", new T.BufferAttribute(aGround, 3));
     var pU = { uT: { value: 0 }, uFade: { value: 1 }, uPR: { value: renderer.getPixelRatio() }, uScale: { value: 1 } };
     var points = new T.Points(pg, new T.ShaderMaterial({
       uniforms: pU, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader:
-        "uniform float uT,uPR,uScale; attribute vec3 aStart,aCol; attribute float aDelay,aTheta,aR,aSpd,aSettle; varying vec3 vC; varying float vA;" +
+        "uniform float uT,uPR,uScale; attribute vec3 aStart,aCol,aJit,aGround; attribute float aDelay,aTheta,aR,aSpd,aSettle,aYoff,aFall; varying vec3 vC; varying float vA;" +
+        "vec3 swirl(float t){ float sw=clamp((t-1000.)/3400.,0.,1.); float r=aR*mix(1.,.72,sw);" +
+        " float th=aTheta+t*aSpd; vec3 j=aJit*(.9+.5*sin(t*.0011+aTheta*3.));" +
+        " return vec3(r*cos(th), r*sin(th)*.38+aYoff+sin(th*1.7+aTheta)*.35, r*sin(th)*.45-.3)+j; }" +
         "void main(){" +
-        " float g=clamp((uT-aDelay)/1400.,0.,1.); float ge=1.-pow(1.-g,3.);" +
-        " float sw=clamp((uT-1000.)/3600.,0.,1.);" +
-        " float r=aR*mix(1.,.55,sw*sw); float th=aTheta+r*1.35+uT*aSpd;" +
-        " vec3 orb=vec3(r*cos(th), r*sin(th)*.62+.15, r*sin(th)*.35-.4);" +
-        " vec3 p=mix(aStart,orb,ge);" +
-        " float st=clamp((uT-aSettle)/1300.,0.,1.); float se=st*st*(3.-2.*st);" +
-        " float th2=th+(1.-se)*1.6; vec3 inward=mix(vec3(r*cos(th2),r*sin(th2)*.62+.15,r*sin(th2)*.35-.4),position,se);" +
-        " p=mix(p,inward,step(.0001,st));" +
+        " float g=clamp((uT-aDelay)/1500.,0.,1.); float ge=1.-pow(1.-g,3.);" +
+        " vec3 p=mix(aStart,swirl(min(uT,aFall)),ge);" +
+        " float f=clamp((uT-aFall)/750.,0.,1.);" +
+        " vec3 sf=swirl(aFall); vec3 fallP=vec3(mix(sf.x,aGround.x,1.-pow(1.-f,2.)), mix(sf.y,aGround.y,f*f), mix(sf.z,aGround.z,1.-pow(1.-f,2.)));" +
+        " p=mix(p,fallP,step(.0001,f));" +
+        " float s=clamp((uT-aSettle)/650.,0.,1.); float se=1.-pow(1.-s,3.);" +
+        " vec3 up=vec3(mix(aGround.x,position.x,min(1.,se*1.6)), mix(aGround.y,position.y,se), mix(aGround.z,position.z,min(1.,se*1.6)));" +
+        " p=mix(p,up,step(.0001,s));" +
         " vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;" +
-        " gl_PointSize=uPR*uScale*(2.2+(1.-se)*1.4+(1.-ge)*2.)*(14./-mv.z); vC=aCol; vA=.25+.75*ge; }",
+        " float land=f*(1.-s);" +
+        " gl_PointSize=uPR*uScale*(2.2+(1.-se)*1.2+(1.-ge)*2.)*(14./-mv.z); vC=aCol; vA=(.25+.75*ge)*(1.-land*.6); }",
       fragmentShader:
         "uniform float uFade; varying vec3 vC; varying float vA;" +
         "void main(){ vec2 d=gl_PointCoord-.5; float a=smoothstep(.5,0.,length(d)); gl_FragColor=vec4(vC*1.6,a*vA*uFade); }"
@@ -218,7 +234,7 @@
 
     var YMIN = -2.25, YMAX = 2.25;
     var t0 = performance.now(), skipTo = 0, raf = 0;
-    function doSkip() { var t = performance.now() - t0 + skipTo; if (t < 8400) skipTo += 8400 - t; }
+    function doSkip() { var t = performance.now() - t0 + skipTo; if (t < 11100) skipTo += 11100 - t; }
     skip.addEventListener("click", doSkip);
     ["wheel", "touchmove", "keydown"].forEach(function (ev) { window.addEventListener(ev, doSkip, { passive: true, once: true }); });
 
@@ -228,46 +244,46 @@
 
       /* 1 assemble */
       pU.uT.value = t;
-      pU.uFade.value = 1 - seg(t, 6300, 7300);
+      pU.uFade.value = 1 - seg(t, 9000, 10000);
       points.visible = pU.uFade.value > .002;
 
       /* 2 trace */
-      var tr = seg(t, 4300, 5800);
+      var tr = seg(t, 7000, 8400);
       edges.forEach(function (l) { l.geometry.setDrawRange(0, Math.floor(l.userData.n * tr / 2) * 2); });
-      lineM.opacity = .95 * seg(t, 4300, 4600) * (1 - seg(t, 6900, 7700));
+      lineM.opacity = .95 * seg(t, 7000, 7300) * (1 - seg(t, 9600, 10400));
 
       /* 3 materialize */
-      var sc3 = seg(t, 5500, 7100);
+      var sc3 = seg(t, 8100, 9700);
       var h = YMIN - .2 + (YMAX - YMIN + .4) * sc3;
       clip.constant = h * emblem.scale.y + emblem.position.y;
       scan.position.set(emblem.position.x, clip.constant, .35);
       scan.scale.set(emblem.scale.x, 1, 1);
-      scan.material.opacity = Math.sin(Math.PI * clamp((t - 5500) / 1600, 0, 1)) * .95;
+      scan.material.opacity = Math.sin(Math.PI * clamp((t - 8100) / 1600, 0, 1)) * .95;
 
       /* 4 polish */
-      var turn = seg(t, 6000, 8100);
+      var turn = seg(t, 8700, 10800);
       emblem.rotation.y = -.6 * (1 - turn) + Math.sin(t * .0016) * .04 * (1 - turn);
       emblem.rotation.x = .14 * (1 - turn);
-      var gl = clamp((t - 7200) / 1100, 0, 1);
+      var gl = clamp((t - 9900) / 1100, 0, 1);
       glint.position.set(-7 + 14 * gl, 2.5, 4);
       glint.intensity = Math.sin(Math.PI * gl) * 6;
 
       /* 5 settle into the header logo */
-      var st = seg(t, 8500, 9700);
+      var st = seg(t, 11200, 12400);
       var r = mark.getBoundingClientRect();
       var tx = (r.left + r.width / 2 - W / 2) * perPx, ty = -(r.top + r.height / 2 - H / 2) * perPx;
       var ts = r.width * perPx / (316 / 60);
       var s = base + (ts - base) * st;
       emblem.scale.setScalar(s);
       emblem.position.set(tx * st, ty * st, 0);
-      overlay.style.setProperty("--bg-a", (1 - seg(t, 8400, 9500)).toFixed(3));
+      overlay.style.setProperty("--bg-a", (1 - seg(t, 11100, 12200)).toFixed(3));
 
-      if (!revealed && t > 9450) { revealed = true; root.classList.add("intro-reveal"); }
-      if (!landed && t > 9650) { landed = true; root.classList.add("intro-landed"); skip.hidden = true; }
-      canvas.style.opacity = (1 - seg(t, 9650, 9950)).toFixed(3);
+      if (!revealed && t > 12150) { revealed = true; root.classList.add("intro-reveal"); }
+      if (!landed && t > 12350) { landed = true; root.classList.add("intro-landed"); skip.hidden = true; }
+      canvas.style.opacity = (1 - seg(t, 12350, 12650)).toFixed(3);
 
       renderer.render(scene, cam);
-      if (t < 10050) raf = requestAnimationFrame(frame);
+      if (t < 12750) raf = requestAnimationFrame(frame);
       else end();
     }
     function end() {
