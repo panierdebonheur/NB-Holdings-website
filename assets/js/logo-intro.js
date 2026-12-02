@@ -21,8 +21,8 @@
   var VOICE_SRC = new URL("../audio/nb-intro-voice.mp3", SCRIPT_SRC).href;
   var VOICE_AT = 4700; /* ms into the intro: as the points stack up into the mark */
   var CAPTIONS = [
-    [0, 1.85, "NB Holdings Partnership."],
-    [2.1, 5.3, "Your trusted partner in investing in your future,"],
+    [0, 1.85, "NB Holdings Partnership,"],
+    [2.1, 5.3, "your trusted partner while investing into your future"],
     [5.45, 7.35, "through alternative investments."]
   ];
   var running = false;
