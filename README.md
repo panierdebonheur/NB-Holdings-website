@@ -8,6 +8,7 @@ Static marketing site for NB Holdings Partnership LLC, a sponsor-led investment 
 index.html          Home page (approach, strategies, value creation, principles, leadership, investor inquiry)
 disclosures.html    Legal disclosures / accredited-investor notice
 privacy.html        Privacy policy
+strategies/*/       One page per investment strategy (land, industrial flex, private businesses, alternatives)
 assets/css/styles.css
 assets/js/main.js   Nav, scroll reveals, inquiry form handling
 assets/img/nb-mark.svg         Logo mark, navy + gold (for light backgrounds)
