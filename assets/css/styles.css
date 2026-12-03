@@ -659,3 +659,5 @@ p { margin: 0 0 1.1em; }
 .intro.intro-reveal .hero-foot { transition-delay: .35s; }
 .intro.intro-landed .site-header .brand-mark { opacity: 1; transition: opacity .3s ease; }
 @keyframes nb-intro-failsafe { to { opacity: 1; } }
+.pick-group { font-size: .72rem; font-weight: 600; color: rgba(246,242,234,.6); margin: 14px 0 8px; }
+.resource-picks legend + .pick-group, .resource-picks legend + * + .pick-group { margin-top: 2px; }
