@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=20261202">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=20261203">
 </head>
 <body class="start-page">
   <main class="start-wrap">
@@ -91,10 +91,15 @@
             <input type="text" name="_gotcha" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
             <fieldset class="resource-picks">
               <legend>Choose your free resources</legend>
-              <!-- To add a resource: copy one <label class="pick"> block, then change value, data-file and the text. -->
+              <!-- To add a resource: copy one <label class="pick"> block into the right group, then change value, data-file and the text. -->
+              <p class="pick-group">Guides</p>
               <label class="pick">
                 <input type="checkbox" name="resources" value="Finding a Good Investment Property (Guide and Checklist)" data-file="/downloads/nb-holdings-finding-a-good-investment-property.docx">
                 <span><strong>Finding a Good Investment Property</strong><small>Search guide + lead checklist &middot; Word</small></span>
+              </label>
+              <label class="pick">
+                <input type="checkbox" name="resources" value="How to Finance an Investment Property (Guide and Checklist)" data-file="/downloads/nb-holdings-how-to-finance-an-investment-property.docx">
+                <span><strong>How to Finance an Investment Property</strong><small>Cash needs, loan types &amp; quote comparison &middot; Word</small></span>
               </label>
               <label class="pick">
                 <input type="checkbox" name="resources" value="Buying Your First Rental Home (Guide and Checklist)" data-file="/downloads/nb-holdings-rental-home-guide-and-checklist.docx" checked>
@@ -104,10 +109,12 @@
                 <input type="checkbox" name="resources" value="Simultaneous Close (Double Close) Training and Checklist" data-file="/downloads/nb-holdings-simultaneous-close-training-and-checklist.docx">
                 <span><strong>Simultaneous Close (Double Close) Training</strong><small>6-step creative financing lesson + checklist &middot; Word</small></span>
               </label>
+              <p class="pick-group">Templates</p>
               <label class="pick">
                 <input type="checkbox" name="resources" value="Real Estate Purchase and Sale Agreement (Example)" data-file="/downloads/nb-holdings-real-estate-purchase-and-sale-agreement-example.pdf" checked>
                 <span><strong>Basic Real Estate Purchase &amp; Sale Agreement</strong><small>Fillable training example &middot; PDF</small></span>
               </label>
+              <p class="pick-group">Training updates</p>
               <label class="pick">
                 <input type="checkbox" name="resources" value="Real Estate Training Waitlist" checked>
                 <span><strong>Notify me about upcoming training</strong><small>Land, entitlements &amp; building a real estate company</small></span>
@@ -146,8 +153,8 @@
     </footer>
   </main>
 
-  <script src="/assets/js/leads.js?v=20261202" defer></script>
-  <script src="/assets/js/main.js?v=20261202" defer></script>
-  <script src="/assets/js/start.js?v=20261202" defer></script>
+  <script src="/assets/js/leads.js?v=20261203" defer></script>
+  <script src="/assets/js/main.js?v=20261203" defer></script>
+  <script src="/assets/js/start.js?v=20261203" defer></script>
 </body>
 </html>
